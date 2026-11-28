@@ -1,0 +1,46 @@
+from fastapi import Depends, FastAPI, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from database import get_db
+from models import DocumentDB
+from schemas import DocumentCreate, DocumentDetail, DocumentSummary
+
+app = FastAPI()
+
+
+@app.post("/documents", status_code=status.HTTP_201_CREATED, response_model=DocumentSummary)
+def create_document(data: DocumentCreate, session: Session = Depends(get_db)):
+    new_doc = DocumentDB(title=data.title, content=data.content)
+    session.add(new_doc)
+    session.commit()
+    session.refresh(new_doc)
+    return new_doc
+
+
+@app.get("/documents", response_model=list[DocumentSummary])
+def list_documents(session: Session = Depends(get_db)):
+    return session.scalars(select(DocumentDB)).all()
+
+
+@app.get("/documents/{document_id}", response_model=DocumentDetail)
+def get_document(document_id: int, session: Session = Depends(get_db)):
+    doc = session.get(DocumentDB, document_id)
+    if doc is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Document with id {document_id} not found",
+        )
+    return doc
+
+
+@app.delete("/documents/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_document(document_id: int, session: Session = Depends(get_db)):
+    doc = session.get(DocumentDB, document_id)
+    if doc is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Document with id {document_id} not found",
+        )
+    session.delete(doc)
+    session.commit()
