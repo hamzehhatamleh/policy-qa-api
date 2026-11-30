@@ -8,6 +8,19 @@ class DocumentCreate(BaseModel):
     content: str = Field(min_length=1)
 
 
+
+class AskRequest(BaseModel):
+    question: str = Field(min_length=3, max_length=500)
+
+
+class RetrievedChunk(BaseModel):
+    document_id: int
+    document_title: str
+    position: int
+    text: str
+
+
+
 class DocumentSummary(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

@@ -1,4 +1,12 @@
-def split_into_chunks(text: str, max_chars: int = 800) -> list[str]:
+import os
+
+CHUNK_MAX_CHARS = int(os.getenv("CHUNK_MAX_CHARS", "800"))
+
+
+
+
+
+def split_into_chunks(text: str, max_chars: int = CHUNK_MAX_CHARS) -> list[str]:
     # Step 1: text → clean paragraphs
     cleaned_paragraphs = []
     for paragraph in text.split("\n\n"):

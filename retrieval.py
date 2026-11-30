@@ -28,13 +28,13 @@ def search(question: str, chunks: list, top_k: int = 3) -> list:
     my_list = []
 
     for chunk in chunks:
-        chunk_score = score(question, chunk.text)        # fix 2: .text
-        if chunk_score > 0:                              # fix 3: skip score 0
-            my_list.append((chunk, chunk_score))         # fix 1: one tuple
+        chunk_score = score(question, chunk.text)      
+        if chunk_score > 0:                            
+            my_list.append((chunk, chunk_score))        
 
     s = sorted(my_list, key=lambda pair: pair[1], reverse=True)
 
-    return [pair[0] for pair in s[:top_k]]               # fix 4: chunks only
+    return [pair[0] for pair in s[:top_k]]            
 
 
 if __name__ == "__main__":

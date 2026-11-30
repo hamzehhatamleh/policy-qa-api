@@ -4,7 +4,8 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from models import DocumentDB,ChunkDB
-from schemas import DocumentCreate, DocumentDetail, DocumentSummary
+from retrieval import search
+from schemas import AskRequest, DocumentCreate, DocumentDetail, DocumentSummary, RetrievedChunk
 from chunking import split_into_chunks
 app = FastAPI()
 
@@ -51,3 +52,22 @@ def delete_document(document_id: int, session: Session = Depends(get_db)):
         )
     session.delete(doc)
     session.commit()
+
+
+
+
+@app.post("/ask", response_model=list[RetrievedChunk])
+def ask(data: AskRequest, session: Session = Depends(get_db)):
+    chunks = session.scalars(select(ChunkDB)).all()         
+    found = search(data.question, chunks, top_k=3)           
+
+    results = []                                              
+    for chunk in found:
+        results.append({
+            "document_id": chunk.document_id,
+            "document_title": chunk.document.title,          
+            "position": chunk.position,
+            "text": chunk.text,
+        })
+    return results
+
