@@ -3,15 +3,22 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import DocumentDB
+from models import DocumentDB,ChunkDB
 from schemas import DocumentCreate, DocumentDetail, DocumentSummary
-
+from chunking import split_into_chunks
 app = FastAPI()
 
 
 @app.post("/documents", status_code=status.HTTP_201_CREATED, response_model=DocumentSummary)
 def create_document(data: DocumentCreate, session: Session = Depends(get_db)):
     new_doc = DocumentDB(title=data.title, content=data.content)
+
+    chunks = split_into_chunks(data.content)
+
+    for pos,chunk in enumerate(chunks):
+        new_doc.chunks.append(ChunkDB(position = pos , text = chunk))
+       
+
     session.add(new_doc)
     session.commit()
     session.refresh(new_doc)
