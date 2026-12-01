@@ -2,10 +2,11 @@ from fastapi import Depends, FastAPI, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from answerer import answer_question,MODELS
 from database import get_db
 from models import DocumentDB,ChunkDB
 from retrieval import search
-from schemas import AskRequest, DocumentCreate, DocumentDetail, DocumentSummary, RetrievedChunk
+from schemas import AskRequest, AskResponse, DocumentCreate, DocumentDetail, DocumentSummary, RetrievedChunk
 from chunking import split_into_chunks
 app = FastAPI()
 
@@ -56,18 +57,53 @@ def delete_document(document_id: int, session: Session = Depends(get_db)):
 
 
 
-@app.post("/ask", response_model=list[RetrievedChunk])
+@app.post("/ask", response_model=AskResponse)
 def ask(data: AskRequest, session: Session = Depends(get_db)):
-    chunks = session.scalars(select(ChunkDB)).all()         
-    found = search(data.question, chunks, top_k=3)           
+ 
+    chunks = session.scalars(select(ChunkDB)).all()
+    found = search(data.question, chunks, top_k=3)
 
-    results = []                                              
-    for chunk in found:
-        results.append({
-            "document_id": chunk.document_id,
-            "document_title": chunk.document.title,          
-            "position": chunk.position,
-            "text": chunk.text,
-        })
-    return results
+   
+    if not found:
+        return AskResponse(
+            answer="I don't know. I couldn't find this in the company documents.",
+            answered=False,
+            sources=[],
+        )
+    
+
+   
+    try:
+        result = answer_question(data.question, found)
+    except RuntimeError:
+        raise HTTPException(
+            status_code=503,
+            detail="The AI service is busy right now. Please try again later.",
+        )
+
+
+    sources = []
+    for n in result.source_numbers:
+        if n < 1 or n > len(found):            
+            continue
+        title = found[n - 1].document.title    
+        if title not in sources:              
+            sources.append(title)
+
+    # 5. the API's answer
+    return AskResponse(answer=result.answer, answered=result.answered, sources=sources)
+
+
+
+
+
+    # results = []                                              
+    # for chunk in found:
+    #     results.append({
+    #         "document_id": chunk.document_id,
+    #         "document_title": chunk.document.title,          
+    #         "position": chunk.position,
+    #         "text": chunk.text,
+    #     })
+    # return results
 

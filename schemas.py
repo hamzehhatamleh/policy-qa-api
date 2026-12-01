@@ -13,6 +13,11 @@ class AskRequest(BaseModel):
     question: str = Field(min_length=3, max_length=500)
 
 
+class AskResponse(BaseModel):
+    answer:str
+    answered:bool
+    sources:list[str]
+
 class RetrievedChunk(BaseModel):
     document_id: int
     document_title: str
@@ -31,3 +36,5 @@ class DocumentSummary(BaseModel):
 
 class DocumentDetail(DocumentSummary):
     content: str
+
+

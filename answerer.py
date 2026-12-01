@@ -18,10 +18,17 @@ class AnswerOut(BaseModel):
     source_numbers: list[int]
 
 
+
+# lines = [
+#     "[1] Unused vacation days can be carried over to the next year, up to a maximum of 5 days.",
+#     "[2] Every full-time employee gets 21 days of paid vacation per year.",
+#     "[3] Vacation requests must be submitted at least two weeks in advance.",
+# ]
+
 def build_prompt(question: str, chunks: list) -> str:
     lines = []
     for number, chunk in enumerate(chunks, start=1):
-        lines.append(f"[{number}] {chunk.text}")
+        lines.append(f"[{number}] {chunk.text}")    
     documents = "\n".join(lines)
 
     return f"""You answer employee questions using ONLY the company documents below.
@@ -50,6 +57,7 @@ def answer_question(question: str, chunks: list, models: list = MODELS) -> Answe
                     "response_schema": AnswerOut,
                 },
             )
+            # response.text = '{"answer": "Yes, unused vacation days can be carried over to the next year, up to a maximum of 5 days.", "answered": true, "source_numbers": [1]}'
             return AnswerOut.model_validate_json(response.text)
         
         except errors.ServerError:
