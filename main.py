@@ -74,7 +74,8 @@ def ask(data: AskRequest, session: Session = Depends(get_db)):
 
    
     try:
-        result = answer_question(data.question, found)
+        result = answer_question(data.question, found)  #found = [chunk id=5, chunk id=6, chunk id=7]
+
     except RuntimeError:
         raise HTTPException(
             status_code=503,

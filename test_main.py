@@ -3,6 +3,7 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
 import main
+from answerer import AnswerOut
 from chunking import split_into_chunks
 from database import Base, get_db
 from models import ChunkDB
@@ -31,11 +32,32 @@ VACATION = {
 }
 
 
+def upload_vacation():
+    return client.post("/documents", json=VACATION).json()["id"]
+
+
 def count_chunks(doc_id: int) -> int:
     """Look directly in the test database: how many chunks belong to this document?"""
     with Session(test_engine) as session:
         chunks = session.scalars(select(ChunkDB).where(ChunkDB.document_id == doc_id)).all()
         return len(chunks)
+
+
+# ---------- fake models (instead of calling Gemini) ----------
+def fake_answer_ok(question, chunks):
+    return AnswerOut(answer="You get 21 days.", answered=True, source_numbers=[1])
+
+
+def fake_answer_never_called(question, chunks):
+    raise AssertionError("The model should NOT be called when nothing is found")
+
+
+def fake_answer_bad_numbers(question, chunks):
+    return AnswerOut(answer="Yes.", answered=True, source_numbers=[1, 1, 9])
+
+
+def fake_answer_busy(question, chunks):
+    raise RuntimeError("All models failed")
 
 
 # ---------- 1. the chunking function (no API, no database) ----------
@@ -53,7 +75,7 @@ def test_empty_pieces_are_skipped():
     assert chunks == ["A.\n\nB."]
 
 
-# ---------- 2. the API ----------
+# ---------- 2. the documents API ----------
 def test_upload_creates_chunks():
     response = client.post("/documents", json=VACATION)
     assert response.status_code == 201
@@ -75,3 +97,44 @@ def test_delete_removes_chunks():
 def test_delete_missing_document_returns_404():
     response = client.delete("/documents/999999")
     assert response.status_code == 404
+
+
+# ---------- 3. /ask with a fake model ----------
+def test_ask_returns_answer_with_source(monkeypatch):
+    upload_vacation()
+    monkeypatch.setattr(main, "answer_question", fake_answer_ok)
+
+    response = client.post("/ask", json={"question": "How many vacation days do I get?"})
+    assert response.status_code == 200
+    assert response.json() == {
+        "answer": "You get 21 days.",
+        "answered": True,
+        "sources": ["Vacation Policy"],
+    }
+
+
+def test_ask_nothing_found_does_not_call_the_model(monkeypatch):
+    monkeypatch.setattr(main, "answer_question", fake_answer_never_called)
+
+    response = client.post("/ask", json={"question": "Quantum zebra xylophone?"})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["answered"] is False
+    assert body["sources"] == []
+
+
+def test_ask_ignores_invalid_and_duplicate_numbers(monkeypatch):
+    upload_vacation()
+    monkeypatch.setattr(main, "answer_question", fake_answer_bad_numbers)
+
+    response = client.post("/ask", json={"question": "Can I carry over unused vacation days?"})
+    assert response.status_code == 200
+    assert response.json()["sources"] == ["Vacation Policy"]     # once, and 9 ignored
+
+
+def test_ask_returns_503_when_model_is_busy(monkeypatch):
+    upload_vacation()
+    monkeypatch.setattr(main, "answer_question", fake_answer_busy)
+
+    response = client.post("/ask", json={"question": "How many vacation days do I get?"})
+    assert response.status_code == 503
