@@ -19,15 +19,15 @@ def split_into_chunks(text: str, max_chars: int = CHUNK_MAX_CHARS) -> list[str]:
     current = ""
 
     for paragraph in cleaned_paragraphs:
-        if not current:                                        # nothing collected yet
+        if not current:                                        
             current = paragraph
-        elif len(current) + 2 + len(paragraph) <= max_chars:   # fits → add it
+        elif len(current) + 2 + len(paragraph) <= max_chars:  
             current = current + "\n\n" + paragraph
-        else:                                                  # doesn't fit
-            chunks.append(current)                             # save the full chunk
-            current = paragraph                                # start a new one
+        else:                                                 
+            chunks.append(current)                           
+            current = paragraph                                
 
-    if current:                                                # don't forget the last one!
+    if current:                                                
         chunks.append(current)
 
     return chunks
