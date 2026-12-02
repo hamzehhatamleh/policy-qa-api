@@ -1,5 +1,6 @@
 from datetime import datetime
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import DateTime, ForeignKey, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -30,5 +31,6 @@ class ChunkDB(Base):
     )
     position: Mapped[int]
     text: Mapped[str] = mapped_column(Text)
+    embedding:Mapped[list[float]|None]  = mapped_column(Vector(768), nullable=True)
 
     document: Mapped["DocumentDB"] = relationship(back_populates="chunks")

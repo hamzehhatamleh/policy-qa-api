@@ -96,8 +96,6 @@ def ask(data: AskRequest, session: Session = Depends(get_db)):
 
 
 
-
-
     # results = []                                              
     # for chunk in found:
     #     results.append({
