@@ -1,7 +1,7 @@
 from fastapi import Depends, FastAPI, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-
+from embedder import embed_texts
 from answerer import answer_question,MODELS
 from database import get_db
 from models import DocumentDB,ChunkDB
@@ -17,9 +17,15 @@ def create_document(data: DocumentCreate, session: Session = Depends(get_db)):
 
     chunks = split_into_chunks(data.content)
 
-    for pos,chunk in enumerate(chunks):
-        new_doc.chunks.append(ChunkDB(position = pos , text = chunk))
-       
+    try:
+        vectors = embed_texts(chunks)
+    except RuntimeError:
+        vectors = [None] * len(chunks)  
+
+    for pos, chunk in enumerate(chunks):
+        new_doc.chunks.append(
+            ChunkDB(position=pos, text=chunk, embedding=vectors[pos])
+        )
 
     session.add(new_doc)
     session.commit()
@@ -96,13 +102,5 @@ def ask(data: AskRequest, session: Session = Depends(get_db)):
 
 
 
-    # results = []                                              
-    # for chunk in found:
-    #     results.append({
-    #         "document_id": chunk.document_id,
-    #         "document_title": chunk.document.title,          
-    #         "position": chunk.position,
-    #         "text": chunk.text,
-    #     })
-    # return results
+ 
 
