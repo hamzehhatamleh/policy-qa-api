@@ -31,6 +31,6 @@ class ChunkDB(Base):
     )
     position: Mapped[int]
     text: Mapped[str] = mapped_column(Text)
-    embedding:Mapped[list[float]|None]  = mapped_column(Vector(768), nullable=True)  ## can i use function here
+    embedding:Mapped[list[float]|None]  = mapped_column(Vector(768), nullable=True)  
 
     document: Mapped["DocumentDB"] = relationship(back_populates="chunks")
