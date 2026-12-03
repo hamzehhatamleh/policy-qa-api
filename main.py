@@ -62,6 +62,9 @@ def delete_document(document_id: int, session: Session = Depends(get_db)):
 
 
 
+# def fake_embed_fails(texts):
+#     raise RuntimeError("Embedding API down")
+
 
 @app.post("/ask", response_model=AskResponse)
 def ask(data: AskRequest, session: Session = Depends(get_db)):

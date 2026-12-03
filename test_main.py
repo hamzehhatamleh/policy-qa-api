@@ -1,3 +1,4 @@
+import pytest                                            # NEW
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
@@ -43,6 +44,34 @@ def count_chunks(doc_id: int) -> int:
         return len(chunks)
 
 
+def chunks_of(doc_id: int) -> list[ChunkDB]:             # NEW
+    with Session(test_engine) as session:
+        return session.scalars(select(ChunkDB).where(ChunkDB.document_id == doc_id)).all()
+
+
+# ---------- NEW: fake the outside services for EVERY test ----------
+def fake_embed_texts(texts):
+    return [[0.1] * 768 for _ in texts]                  # one fake vector per text, no Gemini
+
+
+def fake_embed_fails(texts):
+    raise RuntimeError("Embedding API down")
+
+
+def fake_search(question_emb, session, top_k=3):
+    return session.scalars(select(ChunkDB).limit(top_k)).all()   # no <=>, so it works on SQLite
+
+
+def fake_search_finds_nothing(question_emb, session, top_k=3):
+    return []
+
+
+@pytest.fixture(autouse=True)
+def fake_outside_services(monkeypatch):
+    monkeypatch.setattr(main, "embed_texts", fake_embed_texts)
+    monkeypatch.setattr(main, "search", fake_search)
+
+
 # ---------- fake models (instead of calling Gemini) ----------
 def fake_answer_ok(question, chunks):
     return AnswerOut(answer="You get 21 days.", answered=True, source_numbers=[1])
@@ -84,6 +113,22 @@ def test_upload_creates_chunks():
     assert count_chunks(body["id"]) >= 1    # chunks were saved
 
 
+def test_upload_saves_embeddings():                                  # NEW
+    doc_id = upload_vacation()
+    for chunk in chunks_of(doc_id):
+        assert chunk.embedding is not None
+        assert len(chunk.embedding) == 768
+
+
+def test_upload_still_works_when_embedding_fails(monkeypatch):      # NEW (option B)
+    monkeypatch.setattr(main, "embed_texts", fake_embed_fails)
+
+    response = client.post("/documents", json=VACATION)
+    assert response.status_code == 201
+    for chunk in chunks_of(response.json()["id"]):
+        assert chunk.embedding is None
+
+
 def test_delete_removes_chunks():
     doc_id = client.post("/documents", json=VACATION).json()["id"]
     assert count_chunks(doc_id) >= 1        # before: chunks exist
@@ -114,6 +159,7 @@ def test_ask_returns_answer_with_source(monkeypatch):
 
 
 def test_ask_nothing_found_does_not_call_the_model(monkeypatch):
+    monkeypatch.setattr(main, "search", fake_search_finds_nothing)   # NEW
     monkeypatch.setattr(main, "answer_question", fake_answer_never_called)
 
     response = client.post("/ask", json={"question": "Quantum zebra xylophone?"})
@@ -138,3 +184,11 @@ def test_ask_returns_503_when_model_is_busy(monkeypatch):
 
     response = client.post("/ask", json={"question": "How many vacation days do I get?"})
     assert response.status_code == 503
+
+
+def test_ask_returns_503_when_embedding_fails(monkeypatch):         # NEW
+    monkeypatch.setattr(main, "embed_texts", fake_embed_fails)
+    monkeypatch.setattr(main, "answer_question", fake_answer_never_called)
+
+    response = client.post("/ask", json={"question": "How many vacation days do I get?"})
+    assert response.status_code == 503 
