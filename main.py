@@ -65,42 +65,36 @@ def delete_document(document_id: int, session: Session = Depends(get_db)):
 
 @app.post("/ask", response_model=AskResponse)
 def ask(data: AskRequest, session: Session = Depends(get_db)):
- 
-    chunks = session.scalars(select(ChunkDB)).all()
-    found = search(data.question, chunks, top_k=3)
-
-   
-    if not found:
-        return AskResponse(
-            answer="I don't know. I couldn't find this in the company documents.",
-            answered=False,
-            sources=[],
-        )
-    
-
-   
     try:
-        result = answer_question(data.question, found)  #found = [chunk id=5, chunk id=6, chunk id=7]
-
+        q_vec = embed_texts([data.question])[0]
     except RuntimeError:
         raise HTTPException(
             status_code=503,
             detail="The AI service is busy right now. Please try again later.",
         )
 
+    found = search(q_vec, session, top_k=3)
+    if not found:
+        return AskResponse(
+            answer="I don't know. I couldn't find this in the company documents.",
+            answered=False,
+            sources=[],
+        )
+
+    try:
+        result = answer_question(data.question, found)
+    except RuntimeError:
+        raise HTTPException(
+            status_code=503,
+            detail="The AI service is busy right now. Please try again later.",
+        )
 
     sources = []
     for n in result.source_numbers:
-        if n < 1 or n > len(found):            
+        if n < 1 or n > len(found):
             continue
-        title = found[n - 1].document.title    
-        if title not in sources:              
+        title = found[n - 1].document.title
+        if title not in sources:
             sources.append(title)
 
-    # 5. the API's answer
     return AskResponse(answer=result.answer, answered=result.answered, sources=sources)
-
-
-
- 
-

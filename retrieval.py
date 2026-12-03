@@ -1,5 +1,8 @@
 import re
 
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
 STOP_WORDS = {
     "a", "an", "the", "is", "are", "am", "do", "does", "did", "i", "you", "we",
     "my", "your", "of", "to", "in", "on", "at", "for", "and", "or", "can",
@@ -24,29 +27,22 @@ def score(question: str, chunk_text: str) -> int:
     return common
 
 
-def search(question: str, chunks: list, top_k: int = 3) -> list:
-    my_list = []
 
-    for chunk in chunks:
-        chunk_score = score(question, chunk.text)      
-        if chunk_score > 0:                            
-            my_list.append((chunk, chunk_score))        
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
-    s = sorted(my_list, key=lambda pair: pair[1], reverse=True)
-
-    return [pair[0] for pair in s[:top_k]]            
+from models import ChunkDB
 
 
-if __name__ == "__main__":
-    from models import ChunkDB
+def search(question_emb: list[float], session: Session, top_k: int = 3) -> list[ChunkDB]:
+    distance = ChunkDB.embedding.cosine_distance(question_emb)
+    stmt = (
+        select(ChunkDB)
+        .where(ChunkDB.embedding.is_not(None))
+        .order_by(distance)
+        .limit(top_k)  
+    )
 
-    question = "How many vacation days do I get?"
-    chunks = [
-        ChunkDB(text="Every full-time employee gets 21 days of paid vacation per year."),
-        ChunkDB(text="Employees may work from home up to 2 days per week."),
-        ChunkDB(text="Travel expenses are reimbursed within 30 days."),
-        ChunkDB(text="The office is closed on Fridays."),
-    ]
+    return session.scalars(stmt).all()
 
-    for chunk in search(question, chunks, top_k=2):
-        print(score(question, chunk.text), "→", chunk.text)
+
