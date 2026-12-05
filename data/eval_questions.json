@@ -1,0 +1,365 @@
+[
+  {
+    "id": "q01",
+    "question": "How many days can I stay home when I'm ill each year?",
+    "answerable": true,
+    "expected_sources": [
+      "Sick Leave Policy"
+    ],
+    "expected_facts": [
+      [
+        "14",
+        "fourteen"
+      ]
+    ]
+  },
+  {
+    "id": "q02",
+    "question": "I like working remotely. Can I WFH, and how many days a week?",
+    "answerable": true,
+    "expected_sources": [
+      "Remote Work Policy"
+    ],
+    "expected_facts": [
+      [
+        "3",
+        "three"
+      ]
+    ]
+  },
+  {
+    "id": "q03",
+    "question": "How many days off do I get every year?",
+    "answerable": true,
+    "expected_sources": [
+      "Vacation Policy"
+    ],
+    "expected_facts": [
+      [
+        "21",
+        "twenty-one"
+      ]
+    ]
+  },
+  {
+    "id": "q04",
+    "question": "I didn't use all my holiday days this year. Can I keep some for next year?",
+    "answerable": true,
+    "expected_sources": [
+      "Vacation Policy"
+    ],
+    "expected_facts": [
+      [
+        "5",
+        "five"
+      ]
+    ]
+  },
+  {
+    "id": "q05",
+    "question": "I was ill for three days in a row. Do I need to bring anything when I come back?",
+    "answerable": true,
+    "expected_sources": [
+      "Sick Leave Policy"
+    ],
+    "expected_facts": [
+      [
+        "medical report",
+        "doctor"
+      ]
+    ]
+  },
+  {
+    "id": "q06",
+    "question": "By what time should I tell my manager that I'm sick?",
+    "answerable": true,
+    "expected_sources": [
+      "Sick Leave Policy"
+    ],
+    "expected_facts": [
+      [
+        "10:00",
+        "10 am",
+        "10am",
+        "10 a.m."
+      ]
+    ]
+  },
+  {
+    "id": "q07",
+    "question": "Does the company help pay for my internet when I work from home?",
+    "answerable": true,
+    "expected_sources": [
+      "Remote Work Policy"
+    ],
+    "expected_facts": [
+      [
+        "20"
+      ]
+    ]
+  },
+  {
+    "id": "q08",
+    "question": "I joined the company last month. Am I allowed to work from home?",
+    "answerable": true,
+    "expected_sources": [
+      "Remote Work Policy"
+    ],
+    "expected_facts": [
+      [
+        "three months",
+        "3 months"
+      ]
+    ]
+  },
+  {
+    "id": "q09",
+    "question": "What is the most the company will pay for one hotel night on a work trip?",
+    "answerable": true,
+    "expected_sources": [
+      "Travel and Expenses Policy"
+    ],
+    "expected_facts": [
+      [
+        "120"
+      ]
+    ]
+  },
+  {
+    "id": "q10",
+    "question": "Can I book a business-class flight for a work trip?",
+    "answerable": true,
+    "expected_sources": [
+      "Travel and Expenses Policy"
+    ],
+    "expected_facts": [
+      [
+        "economy"
+      ]
+    ]
+  },
+  {
+    "id": "q11",
+    "question": "How long does my password need to be?",
+    "answerable": true,
+    "expected_sources": [
+      "IT and Security Policy"
+    ],
+    "expected_facts": [
+      [
+        "12",
+        "twelve"
+      ]
+    ]
+  },
+  {
+    "id": "q12",
+    "question": "Someone stole my work laptop. How quickly do I need to report it?",
+    "answerable": true,
+    "expected_sources": [
+      "IT and Security Policy"
+    ],
+    "expected_facts": [
+      [
+        "24"
+      ]
+    ]
+  },
+  {
+    "id": "q13",
+    "question": "How much money can I spend on courses and books each year?",
+    "answerable": true,
+    "expected_sources": [
+      "Learning and Development Policy"
+    ],
+    "expected_facts": [
+      [
+        "500"
+      ]
+    ]
+  },
+  {
+    "id": "q14",
+    "question": "If I quit soon after the company paid for my expensive certificate, do I have to pay it back?",
+    "answerable": true,
+    "expected_sources": [
+      "Learning and Development Policy"
+    ],
+    "expected_facts": [
+      [
+        "6 months",
+        "six months"
+      ]
+    ]
+  },
+  {
+    "id": "q15",
+    "question": "How long is the trial period when I start a new job here?",
+    "answerable": true,
+    "expected_sources": [
+      "Probation and Onboarding Policy"
+    ],
+    "expected_facts": [
+      [
+        "3 months",
+        "three months"
+      ]
+    ]
+  },
+  {
+    "id": "q16",
+    "question": "Who helps me get settled during my first month?",
+    "answerable": true,
+    "expected_sources": [
+      "Probation and Onboarding Policy"
+    ],
+    "expected_facts": [
+      [
+        "buddy"
+      ]
+    ]
+  },
+  {
+    "id": "q17",
+    "question": "What is the earliest and the latest time I can start my work day?",
+    "answerable": true,
+    "expected_sources": [
+      "Office and Working Hours Policy"
+    ],
+    "expected_facts": [
+      [
+        "08:00",
+        "8:00",
+        "8 am",
+        "8am"
+      ],
+      [
+        "10:00",
+        "10 am",
+        "10am"
+      ]
+    ]
+  },
+  {
+    "id": "q18",
+    "question": "Is there anywhere free to park my car at the office?",
+    "answerable": true,
+    "expected_sources": [
+      "Office and Working Hours Policy"
+    ],
+    "expected_facts": [
+      [
+        "basement",
+        "first-come",
+        "first come"
+      ]
+    ]
+  },
+  {
+    "id": "q19",
+    "question": "I'm new here. Can I use my vacation days during my first months, and how many will I get per year?",
+    "answerable": true,
+    "expected_sources": [
+      "Probation and Onboarding Policy",
+      "Vacation Policy"
+    ],
+    "expected_facts": [
+      [
+        "probation"
+      ],
+      [
+        "21",
+        "twenty-one"
+      ]
+    ]
+  },
+  {
+    "id": "q20",
+    "question": "How many paid sick days and how many vacation days do I get per year?",
+    "answerable": true,
+    "expected_sources": [
+      "Sick Leave Policy",
+      "Vacation Policy"
+    ],
+    "expected_facts": [
+      [
+        "14",
+        "fourteen"
+      ],
+      [
+        "21",
+        "twenty-one"
+      ]
+    ]
+  },
+  {
+    "id": "q21",
+    "question": "Does the company offer health insurance for my family?",
+    "answerable": false,
+    "expected_sources": [],
+    "expected_facts": []
+  },
+  {
+    "id": "q22",
+    "question": "How many weeks of maternity leave do I get?",
+    "answerable": false,
+    "expected_sources": [],
+    "expected_facts": []
+  },
+  {
+    "id": "q23",
+    "question": "How often do salaries get raised?",
+    "answerable": false,
+    "expected_sources": [],
+    "expected_facts": []
+  },
+  {
+    "id": "q24",
+    "question": "Is there an end-of-year bonus?",
+    "answerable": false,
+    "expected_sources": [],
+    "expected_facts": []
+  },
+  {
+    "id": "q25",
+    "question": "Is there a dress code at the office?",
+    "answerable": false,
+    "expected_sources": [],
+    "expected_facts": []
+  },
+  {
+    "id": "q26",
+    "question": "Can I bring my dog to the office?",
+    "answerable": false,
+    "expected_sources": [],
+    "expected_facts": []
+  },
+  {
+    "id": "q27",
+    "question": "Does the company pay for a gym membership?",
+    "answerable": false,
+    "expected_sources": [],
+    "expected_facts": []
+  },
+  {
+    "id": "q28",
+    "question": "Do I get paid extra for working overtime?",
+    "answerable": false,
+    "expected_sources": [],
+    "expected_facts": []
+  },
+  {
+    "id": "q29",
+    "question": "Do I get a bonus if I refer a friend who gets hired?",
+    "answerable": false,
+    "expected_sources": [],
+    "expected_facts": []
+  },
+  {
+    "id": "q30",
+    "question": "Does the company contribute to a pension or retirement plan?",
+    "answerable": false,
+    "expected_sources": [],
+    "expected_facts": []
+  }
+]
