@@ -87,7 +87,6 @@ def ask(data: AskRequest, session: Session = Depends(get_db)):
             detail="The AI service is busy right now. Please try again later.",
         )
 
-    found = []
 
     results = search(q_vec, session, top_k=3)        # [(chunk, distance), ...]
 
