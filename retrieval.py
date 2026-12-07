@@ -34,15 +34,19 @@ from sqlalchemy.orm import Session
 from models import ChunkDB
 
 
-def search(question_emb: list[float], session: Session, top_k: int = 3) -> list[ChunkDB]:
+def search(question_emb: list[float], session: Session, top_k: int = 3) -> list[tuple[ChunkDB, float]]:
     distance = ChunkDB.embedding.cosine_distance(question_emb)
     stmt = (
-        select(ChunkDB)
+        select(ChunkDB, distance)
         .where(ChunkDB.embedding.is_not(None))
         .order_by(distance)
         .limit(top_k)  
     )
 
-    return session.scalars(stmt).all()
+    return session.execute(stmt).all()
+
+
+
+
 
 

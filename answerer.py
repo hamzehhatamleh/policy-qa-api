@@ -1,5 +1,4 @@
 import os
-
 from dotenv import load_dotenv
 from google import genai
 from google.genai import errors
@@ -59,6 +58,10 @@ def answer_question(question: str, chunks: list, models: list = MODELS) -> Answe
             )
             # response.text = '{"answer": "Yes, unused vacation days can be carried over to the next year, up to a maximum of 5 days.", "answered": true, "source_numbers": [1]}'
             return AnswerOut.model_validate_json(response.text)
+
+
+        except errors.ClientError:
+            print(f"the model{model} is busy now")
         
         except errors.ServerError:
             print(f"model {model} is busy")

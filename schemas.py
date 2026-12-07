@@ -38,3 +38,7 @@ class DocumentDetail(DocumentSummary):
     content: str
 
 
+
+class SearchHit(BaseModel):
+    title:str
+    distance:float

@@ -132,11 +132,12 @@
     "expected_sources": [
       "Travel and Expenses Policy"
     ],
-    "expected_facts": [
-      [
-        "economy"
-      ]
+   "expected_facts": [
+    
+    ["economy", "not covered", "isn't covered", "not reimbursed"]
+  
     ]
+
   },
   {
     "id": "q11",

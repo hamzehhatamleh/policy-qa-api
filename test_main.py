@@ -59,7 +59,8 @@ def fake_embed_fails(texts):
 
 
 def fake_search(question_emb, session, top_k=3):
-    return session.scalars(select(ChunkDB).limit(top_k)).all()   # no <=>, so it works on SQLite
+    chunks = session.scalars(select(ChunkDB).limit(top_k)).all()   # [chunk A, chunk B]
+    return [(chunk, 0.0) for chunk in chunks]     
 
 
 def fake_search_finds_nothing(question_emb, session, top_k=3):

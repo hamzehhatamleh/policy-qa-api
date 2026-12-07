@@ -1,3 +1,5 @@
+import os
+
 from fastapi import Depends, FastAPI, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -6,9 +8,18 @@ from answerer import answer_question,MODELS
 from database import get_db
 from models import DocumentDB,ChunkDB
 from retrieval import search
-from schemas import AskRequest, AskResponse, DocumentCreate, DocumentDetail, DocumentSummary, RetrievedChunk
+from schemas import AskRequest, AskResponse, DocumentCreate, DocumentDetail, DocumentSummary, RetrievedChunk, SearchHit
 from chunking import split_into_chunks
+
+
+_max = os.getenv("MAX_DISTANCE")
+MAX_DISTANCE = float(_max) if _max else None
+
 app = FastAPI()
+
+
+
+
 
 
 @app.post("/documents", status_code=status.HTTP_201_CREATED, response_model=DocumentSummary)
@@ -62,8 +73,6 @@ def delete_document(document_id: int, session: Session = Depends(get_db)):
 
 
 
-# def fake_embed_fails(texts):
-#     raise RuntimeError("Embedding API down")
 
 
 @app.post("/ask", response_model=AskResponse)
@@ -76,7 +85,23 @@ def ask(data: AskRequest, session: Session = Depends(get_db)):
             detail="The AI service is busy right now. Please try again later.",
         )
 
-    found = search(q_vec, session, top_k=3)
+    found = []
+
+    results = search(q_vec, session, top_k=3)        # [(chunk, distance), ...]
+
+    # threshold — the best match is too far → "I don't know" WITHOUT calling Gemini
+    if results and MAX_DISTANCE is not None and results[0][1] > MAX_DISTANCE:
+        return AskResponse(
+            answer="I don't know. I couldn't find this in the company documents.",
+            answered=False,
+            sources=[],
+        )
+
+    found = []
+    for chunk, distance in results:
+        found.append(chunk)
+
+
     if not found:
         return AskResponse(
             answer="I don't know. I couldn't find this in the company documents.",
@@ -101,3 +126,48 @@ def ask(data: AskRequest, session: Session = Depends(get_db)):
             sources.append(title)
 
     return AskResponse(answer=result.answer, answered=result.answered, sources=sources)
+
+
+
+
+
+
+
+
+@app.post("/search",response_model=list[SearchHit])
+def search_data(data:AskRequest,session: Session = Depends(get_db)):
+    found = []
+
+    try:
+        emb_que = embed_texts([data.question])[0]
+
+    except RuntimeError:
+        raise HTTPException(
+                status_code=503,
+                detail="The AI service is busy right now. Please try again later.",
+            )
+
+
+
+    for chunk, distance in search(emb_que, session, top_k=3):
+        found.append(SearchHit(title=chunk.document.title, distance=distance))  ## {title: , distance:}
+
+    
+
+    return found
+
+
+
+
+
+
+
+
+
+    
+
+    
+
+
+
+    
