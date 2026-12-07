@@ -49,6 +49,7 @@ def list_documents(session: Session = Depends(get_db)):
     return session.scalars(select(DocumentDB)).all()
 
 
+
 @app.get("/documents/{document_id}", response_model=DocumentDetail)
 def get_document(document_id: int, session: Session = Depends(get_db)):
     doc = session.get(DocumentDB, document_id)
@@ -58,6 +59,7 @@ def get_document(document_id: int, session: Session = Depends(get_db)):
             detail=f"Document with id {document_id} not found",
         )
     return doc
+
 
 
 @app.delete("/documents/{document_id}", status_code=status.HTTP_204_NO_CONTENT)

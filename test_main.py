@@ -1,4 +1,4 @@
-import pytest                                            # NEW
+import pytest                                          
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
@@ -44,7 +44,7 @@ def count_chunks(doc_id: int) -> int:
         return len(chunks)
 
 
-def chunks_of(doc_id: int) -> list[ChunkDB]:             # NEW
+def chunks_of(doc_id: int) -> list[ChunkDB]:            
     with Session(test_engine) as session:
         return session.scalars(select(ChunkDB).where(ChunkDB.document_id == doc_id)).all()
 
@@ -114,14 +114,14 @@ def test_upload_creates_chunks():
     assert count_chunks(body["id"]) >= 1    # chunks were saved
 
 
-def test_upload_saves_embeddings():                                  # NEW
+def test_upload_saves_embeddings():                                
     doc_id = upload_vacation()
     for chunk in chunks_of(doc_id):
         assert chunk.embedding is not None
         assert len(chunk.embedding) == 768
 
 
-def test_upload_still_works_when_embedding_fails(monkeypatch):      # NEW (option B)
+def test_upload_still_works_when_embedding_fails(monkeypatch):      
     monkeypatch.setattr(main, "embed_texts", fake_embed_fails)
 
     response = client.post("/documents", json=VACATION)
