@@ -9,17 +9,24 @@ services:
       - GEMINI_MODEL=${GEMINI_MODEL}
       - MAX_DISTANCE=${MAX_DISTANCE}
     depends_on:
-      - db
-    restart: on-failure
+      db:
+        condition: service_healthy      # start only when Postgres is ready
+    restart: on-failure                  # recover from crashes later
 
   db:
     image: pgvector/pgvector:pg16
+    restart: unless-stopped              # a database should always be running
     environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
 volumes:
   postgres_data:
