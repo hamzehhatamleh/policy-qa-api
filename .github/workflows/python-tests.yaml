@@ -8,6 +8,7 @@ jobs:
     env:
       GEMINI_API_KEY: fake-key-for-tests
       GEMINI_MODEL: gemini-fake-model
+      DB_URL: sqlite:///ci.db
 
     steps:
       - name: Checkout repository
