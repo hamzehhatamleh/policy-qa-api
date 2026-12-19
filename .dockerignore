@@ -1,5 +1,7 @@
 .env
-*.db
 __pycache__/
+.git
 .venv/
-.git/
+.pytest_cache/
+*.db
+tests/

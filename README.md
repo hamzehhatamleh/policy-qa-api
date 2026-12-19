@@ -1,80 +1,88 @@
 # Policy Q&A API
 
-![tests](https://github.com/hamzehhatamleh/policy-qa-api/actions/workflows/python-tests.yaml/badge.svg)
+An AI assistant that answers employee questions from company policy documents.
+It has two ways to answer: a fixed **RAG pipeline** (`/ask`) and a **tool-calling agent with memory** (`/chat`), and an eval that compares them.
 
-An API that answers employee questions from company policies, and tells you which policy the answer came from.
-
-The company is made up (Nimbus Labs), but the problem is real. Every company has policies that nobody reads, and people end up asking HR the same questions again and again. So I built an API you can just ask: "How many vacation days do I get?"
-
-If the answer isn't in the policies, it says "I don't know" instead of making something up.
-
-![Asking a question](screenshots/ask.png)
+Built with FastAPI, PostgreSQL + pgvector, Google Gemini, LangGraph, Docker and pytest.
 
 ## How it works
 
-When you upload a policy, the API splits it into small parts, turns each part into an embedding with Gemini, and saves it in PostgreSQL with pgvector.
+```
+documents ──> chunks ──> embeddings ──> PostgreSQL + pgvector
+                                              │
+question ──> embedding ──> top 3 closest chunks
+                                              │
+          ┌───────────────────────────────────┴───────────────────────────┐
+          │ /ask  (pipeline)                    /chat  (agent)            │
+          │ search once → Gemini answers        Gemini decides the steps: │
+          │ with sources                        search, calculate, search │
+          │                                     again, then answer        │
+          └───────────────────────────────────────────────────────────────┘
+```
 
-When you ask a question, the API turns the question into an embedding too, finds the 3 closest parts, and sends them to Gemini with the question. Gemini answers only from those parts and tells me which ones it used. That's how the API knows the source.
+**`/ask`: RAG pipeline**
+- Embeds the question and finds the 3 closest chunks.
+- If even the closest chunk is too far (`MAX_DISTANCE`), it answers "I don't know" **without calling the LLM**.
+- Gemini answers with structured output (answer, answered, source numbers). The API maps the numbers back to document titles, so the sources can't be invented.
 
-If even the closest part is too far from the question, the API says "I don't know" right away and doesn't call Gemini at all.
+**`/chat`: agent (LangGraph)**
+- A graph with two nodes: `llm` and `tools`. The model loops through tools until it can answer.
+- Tools: `search_policies` and `add`, `subtract`, `multiply`, `divide` (math is done by tools, not by the model).
+- A system prompt with rules: always search for policy questions, use only facts from the results, cite the policy, say "I don't know" if the facts aren't there.
+- Memory: a checkpointer keeps the conversation per `thread_id`, so follow-ups like "multiply that by 2" work.
 
-## Endpoints
+## API
 
-| Method | Path | What it does |
+| Method | Endpoint | What it does |
 |---|---|---|
-| POST | `/documents` | Upload a policy |
-| GET | `/documents` | List all policies |
-| GET | `/documents/{id}` | Get one policy with its full text |
-| DELETE | `/documents/{id}` | Delete a policy |
-| POST | `/ask` | Ask a question, get an answer and its sources |
-| POST | `/search` | See which policies are closest to a question, with the distance |
+| GET | `/health` | Health check |
+| POST | `/documents` | Upload a document (chunking + embeddings run here) |
+| GET | `/documents` | List documents |
+| GET | `/documents/{id}` | Get one document |
+| DELETE | `/documents/{id}` | Delete a document and its chunks |
+| POST | `/search` | Return the closest chunks for a question |
+| POST | `/ask` | Answer with the RAG pipeline |
+| POST | `/chat` | Answer with the agent (`message` + `thread_id`) |
 
-![The API docs](screenshots/docs.png)
+## Evaluation
 
-## Tech
+`eval.py` sends the same 30 questions to `/ask` and `/chat`: 20 that the documents can answer (including 2 that need two policies) and 10 that they can't (the right answer is "I don't know").
+Checks: the expected facts are in the answer, the expected policy is cited, and unanswerable questions are refused.
 
-Python, FastAPI, PostgreSQL with pgvector, SQLAlchemy, Alembic, Gemini API, Docker, pytest, GitHub Actions.
+| | `/ask` | `/chat` |
+|---|---|---|
+| Answer correct | 20/20 | 20/20 |
+| Citation | 20/20 | 20/20 |
+| Refusal | 10/10 | 10/10 |
+| Avg time | 2.6 s | 3.2 s |
 
-## Run it yourself
+*(One run. Gemini's answers and latency vary between runs.)*
 
-You need Docker and a free Gemini API key from Google AI Studio.
+**What the eval showed**
+- The first run gave the agent 19/20. Tracing the failed question showed the model searched for a single word ("parking"). The right chunk was the closest one, but its distance was just over the threshold, which had been tuned on full questions for `/ask`.
+- In the agent, the threshold doesn't save an LLM call (the model is called anyway), so I removed it from the tool and let the model judge relevance. The full eval was rerun: 20/20, and refusals stayed 10/10.
+- On simple lookup questions the pipeline is as accurate as the agent and uses one LLM call instead of two or more. The agent is worth its cost for multi-step questions (calculations, follow-ups), which this eval set doesn't cover yet.
 
+## Run it
+
+```bash
+cp .env.example .env          # then add your GEMINI_API_KEY
+docker compose up -d --build  # starts Postgres + the API on port 8000
+python seed.py                # loads the 8 policy documents from data/
+python eval.py                # runs the comparison
 ```
-git clone https://github.com/hamzehhatamleh/policy-qa-api.git
-cd policy-qa-api
-cp .env.example .env
-```
-
-Open `.env` and put your Gemini key and a password for the database. Then:
-
-```
-docker compose up -d --build
-pip install httpx
-python seed.py
-```
-
-`seed.py` uploads the 8 policies. Now open http://127.0.0.1:8000/docs and try `/ask`.
 
 ## Tests
 
-```
+```bash
 pytest
 ```
 
-12 tests. They don't call Gemini at all, I replaced it with fake functions, so they run fast and don't need an API key. GitHub Actions runs them on every push.
+The tests use a separate SQLite database and fakes for everything that calls Google (embeddings, search, the answerer, and the agent graph), so they're fast, free and don't depend on the model. They run on every push with GitHub Actions.
 
-## Does it actually work?
+## Limitations and next steps
 
-I didn't want to just say "it works", so I built a small exam: 30 questions, 20 that can be answered from the policies and 10 that can't.
-
-Results: retrieval 20/20, answer 20/20, citation 20/20, refusal 10/10.
-
-The full story is in [RESULTS.md](RESULTS.md), including a real bug the exam caught and why picking the "I don't know" threshold was harder than I expected.
-
-## What I would add next
-
-- A login so only admins can upload or delete policies
-- Deploy it online with a live link
-- Test it on longer, real policies, where each policy splits into many parts
-
-Hamzeh Hatamleh
+- Agent memory is in RAM (`InMemorySaver`), so it's lost on restart. Production would use a database checkpointer.
+- The client sends the `thread_id`. In production the server should create it and tie it to the logged-in user.
+- No authentication yet.
+- The eval uses keyword matching, which can give false passes or false fails. Next: add math and follow-up questions, run it several times, and try an LLM-as-a-judge.  

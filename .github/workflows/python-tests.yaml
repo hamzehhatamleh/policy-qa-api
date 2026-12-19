@@ -5,25 +5,23 @@ on: [push, pull_request]
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      GEMINI_API_KEY: fake-key-for-tests
+      GEMINI_MODEL: gemini-fake-model
 
     steps:
-    
       - name: Checkout repository
         uses: actions/checkout@v4
 
-     
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
-    
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install pytest
-          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+          pip install -r requirements.txt
 
-     
-      - name: Run test_main.py
-        run: pytest 
+      - name: Run tests
+        run: pytest

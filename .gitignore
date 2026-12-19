@@ -1,5 +1,5 @@
 .env
-*.db
 __pycache__/
+*.db
 .venv/
-.pytest_cache
+.pytest_cache/

@@ -1,101 +1,116 @@
 import json
 import time
+import uuid
 
 import httpx
 
+BASE_URL = "http://127.0.0.1:8000"
+REFUSAL_PHRASES = ["i don't know", "couldn't find"]
 
-with open("data/eval_questions.json", "r", encoding="utf-8") as file:
+with open("data/eval_questions.json", encoding="utf-8") as file:
     data = json.load(file)
 
-hits = 0
+
+def facts_ok(answer, expected_facts) -> bool:
+    """Every group needs at least one of its options in the answer."""
+    answer_lower = answer.lower()
+    for group in expected_facts:
+        group_ok = False
+        for option in group:
+            if option.lower() in answer_lower:
+                group_ok = True
+        if not group_ok:
+            return False
+    return True
+
+
+def refused(answer) -> bool:
+    """Did the answer say it doesn't know?"""
+    answer_lower = answer.lower().replace("’", "'")   # Gemini(Ai Models generally) sometimes uses a curly apostrophe
+    for phrase in REFUSAL_PHRASES:
+        if phrase in answer_lower:
+            return True
+    return False
+
+
+def post_timed(url, body):
+    """Returns (json or None, seconds)."""
+    start = time.perf_counter()
+    response = httpx.post(url, json=body, timeout=60)
+    seconds = time.perf_counter() - start
+    if response.status_code != 200:
+        print("   error", response.status_code, url)
+        return None, seconds
+    return response.json(), seconds
+
+
+scores = {
+    "ask":  {"correct": 0, "citation": 0, "refusal": 0, "time": 0.0, "errors": 0},
+    "chat": {"correct": 0, "citation": 0, "refusal": 0, "time": 0.0, "errors": 0},
+}
 answerable = 0
 unanswerable = 0
-errors = 0
-skipped = 0    # how many times the threshold answered without calling Gemini
-
-correct = 0    # how many answers had the right facts
-citation = 0   # did Gemini credit the right source?
-refusal = 0    # did it say "I don't know" when it should?
 
 for d in data:
-
-    ## ask
-    asked = httpx.post("http://127.0.0.1:8000/ask", json={"question": d["question"]}, timeout=60)
-    if asked.status_code != 200:
-        errors += 1
-        print(d["id"], "ask error", asked.status_code)
-        result = None                  # no answer to check, but we keep going
+    if d["answerable"]:
+        answerable += 1
     else:
-        result = asked.json()
-        if "couldn't find this in the company documents" in result["answer"]:
-            skipped += 1               # our threshold message, Gemini wasn't called
-
-    time.sleep(5)                      # stay under 15 Gemini calls per minute
-
-    ## unanswerable questions
-    if not d["answerable"]:
         unanswerable += 1
-        if result is not None:
-            model_answer = result["answered"]          # did the model answer while it shouldn't
-            if model_answer:
-                print(d["id"], "❌ answered when it should refuse:", result["answer"])
+
+    ask, ask_time = post_timed(f"{BASE_URL}/ask", {"question": d["question"]})
+    chat, chat_time = post_timed(
+        f"{BASE_URL}/chat",
+        {"message": d["question"], "thread_id": str(uuid.uuid4())},
+    )
+    scores["ask"]["time"] += ask_time
+    scores["chat"]["time"] += chat_time
+    print(d["id"], f"ask {ask_time:.1f}s | chat {chat_time:.1f}s")
+
+    # same checks for both endpoints
+    for name, result in [("ask", ask), ("chat", chat)]:
+        s = scores[name]
+
+        if result is None:
+            s["errors"] += 1
+            continue
+
+        answer = result["answer"]
+
+        # unanswerable: it must refuse
+        if not d["answerable"]:
+            if refused(answer):
+                s["refusal"] += 1
             else:
-                refusal += 1
-        continue
+                print("  ", name, "❌ answered when it should refuse:", answer[:150])
+            continue
 
-    answerable += 1
+        # answerable: right facts?
+        if facts_ok(answer, d["expected_facts"]):
+            s["correct"] += 1
+        else:
+            print("  ", name, "❌ answer:", answer[:150])
 
-    ### search (always runs, even if /ask failed)
-    found = httpx.post("http://127.0.0.1:8000/search", json={"question": d["question"]}, timeout=60)
-
-    if found.status_code != 200:
-        errors += 1
-        print(d["id"], "search error", found.status_code)
-    else:
-        titles = [hit["title"] for hit in found.json()]
-
-        hit = True
+        # answerable: right sources?
+        if name == "ask":
+            cited_in = result["sources"]          # /ask gives a list of titles
+        else:
+            cited_in = answer                     # /chat only has the text
+        cited = True
         for source in d["expected_sources"]:
-            if source not in titles:
-                hit = False
-
-        if hit:
-            hits += 1
+            if source not in cited_in:
+                cited = False
+        if cited:
+            s["citation"] += 1
         else:
-            print(d["id"], "❌ retrieval: expected", d["expected_sources"], "got", titles)
+            print("  ", name, "❌ citation: expected", d["expected_sources"])
 
-    ## answer checks (only if /ask worked)
-    if result is not None:
-        answer_lower = result["answer"].lower()
+    time.sleep(10)    # the agent makes ~3 Gemini calls per question
 
-        answer_ok = True
-        for group in d["expected_facts"]:
-            group_ok = False
-            for option in group:
-                if option.lower() in answer_lower:
-                    group_ok = True
-            if not group_ok:
-                answer_ok = False
-
-        if answer_ok:
-            correct += 1
-        else:
-            print(d["id"], "❌ answer:", result["answer"])
-
-        citation_ok = True
-        for source in d["expected_sources"]:
-            if source not in result["sources"]:
-                citation_ok = False
-
-        if citation_ok:
-            citation += 1
-        else:
-            print(d["id"], "❌ citation: expected", d["expected_sources"], "got", result["sources"])
-
+total = len(data)
 print("=" * 40)
-print("Retrieval hit:  ", hits, "/", answerable)
-print("Answer correct: ", correct, "/", answerable)
-print("Citation:       ", citation, "/", answerable)
-print("Refusal correct:", refusal, "/", unanswerable)
-print("Skipped Gemini: ", skipped, "/", len(data))
-print("Errors:         ", errors)
+print(f"{'':16}{'/ask':>8}{'/chat':>8}")
+print(f"{'Answer correct':16}{scores['ask']['correct']:>5}/{answerable}{scores['chat']['correct']:>5}/{answerable}")
+print(f"{'Citation':16}{scores['ask']['citation']:>5}/{answerable}{scores['chat']['citation']:>5}/{answerable}")
+print(f"{'Refusal':16}{scores['ask']['refusal']:>5}/{unanswerable}{scores['chat']['refusal']:>5}/{unanswerable}")
+print(f"{'Avg time (s)':16}{scores['ask']['time'] / total:>8.1f}{scores['chat']['time'] / total:>8.1f}")
+print(f"{'Errors':16}{scores['ask']['errors']:>8}{scores['chat']['errors']:>8}")
