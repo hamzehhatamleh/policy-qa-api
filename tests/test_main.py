@@ -3,7 +3,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
-
+from services.backfill import backfill_embeddings
 from app.database import Base, get_db
 from app.main import app
 from app.models import ChunkDB
@@ -182,3 +182,28 @@ def test_chat_passes_thread_id(monkeypatch):
 def test_chat_missing_thread_id():
     response = client.post("/chat", json={"message": "How many vacation days?"})
     assert response.status_code == 422
+
+
+def test_backfill_fills_missing_embeddings(monkeypatch):
+    monkeypatch.setattr("app.main.embed_texts", fake_embed_fails)
+    doc_id = client.post("/documents", json=DOC).json()["id"]
+
+    monkeypatch.setattr("services.backfill.embed_texts", fake_embed_texts)
+    with Session(test_engine) as session:
+        filled = backfill_embeddings(session)
+
+    assert filled > 0
+    for chunk in get_chunks(doc_id):
+        assert chunk.embedding is not None
+
+
+def test_backfill_keeps_none_when_embedding_still_fails(monkeypatch):
+    monkeypatch.setattr("app.main.embed_texts", fake_embed_fails)
+    doc_id = client.post("/documents", json=DOC).json()["id"]
+
+    monkeypatch.setattr("services.backfill.embed_texts", fake_embed_fails)
+    with Session(test_engine) as session:
+        assert backfill_embeddings(session) == 0
+
+    for chunk in get_chunks(doc_id):
+        assert chunk.embedding is None
